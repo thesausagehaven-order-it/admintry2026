@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Sausage Haven Admin</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+<header class="bg-green-700 text-white p-4">
+  <h1 class="text-2xl font-bold">Admin Dashboard - The Sausage Haven</h1>
+</header>
+
+<main class="max-w-7xl mx-auto p-6">
+
+  <!-- ORDERS SECTION -->
+  <section class="mb-10">
+    <h2 class="text-xl font-bold mb-4">All Orders</h2>
+    <table class="w-full bg-white shadow rounded-lg overflow-hidden">
+      <thead class="bg-green-100">
+        <tr>
+          <th class="p-2">Order ID</th>
+          <th class="p-2">Customer</th>
+          <th class="p-2">Phone</th>
+          <th class="p-2">Location</th>
+          <th class="p-2">Cart</th>
+          <th class="p-2">Amount</th>
+          <th class="p-2">Payment</th>
+          <th class="p-2">Status</th>
+          <th class="p-2">Assign Worker</th>
+          <th class="p-2">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="ordersTable">
+        <!-- Orders loaded here dynamically -->
+      </tbody>
+    </table>
+  </section>
+
+  <!-- INVENTORY SECTION -->
+  <section>
+    <h2 class="text-xl font-bold mb-4">Inventory</h2>
+    <table class="w-full bg-white shadow rounded-lg overflow-hidden">
+      <thead class="bg-yellow-100">
+        <tr>
+          <th class="p-2">Product</th>
+          <th class="p-2">Price</th>
+          <th class="p-2">Stock</th>
+          <th class="p-2">Update Stock</th>
+        </tr>
+      </thead>
+      <tbody id="inventoryTable">
+        <!-- Inventory loaded here -->
+      </tbody>
+    </table>
+  </section>
+
+</main>
+
+<script>
+const WORKERS = ["John", "Ama", "Kojo"]; // Example workers
+
+async function fetchOrders() {
+  const res = await fetch("https://your-worker-domain.workers.dev/orders");
+  const orders = await res.json();
+  const tbody = document.getElementById("ordersTable");
+  tbody.innerHTML = "";
+
+  orders.forEach(order => {
+    tbody.innerHTML += `
+      <tr class="border-b">
+        <td class="p-2">${order.id}</td>
+        <td class="p-2">${order.name}</td>
+        <td class="p-2">${order.phone}</td>
+        <td class="p-2">${order.location}</td>
+        <td class="p-2">${JSON.parse(order.cart).map(i=>i.name+' x'+i.qty).join(', ')}</td>
+        <td class="p-2">GHS ${order.amount.toFixed(2)}</td>
+        <td class="p-2">${order.payment_method}</td>
+        <td class="p-2">
+          <input type="checkbox" ${order.status==="delivered"?"checked":""} onchange="updateStatus(${order.id}, this.checked)">
+        </td>
+        <td class="p-2">
+          <select onchange="assignWorker(${order.id}, this.value)">
+            <option value="">Select Worker</option>
+            ${WORKERS.map(w=>`<option value="${w}" ${order.worker===w?"selected":""}>${w}</option>`).join('')}
+          </select>
+        </td>
+        <td class="p-2">
+          <button class="bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700" onclick="deleteOrder(${order.id})">Remove</button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+async function updateStatus(orderId, delivered) {
+  await fetch(`https://your-worker-domain.workers.dev/orders/${orderId}/status`, {
+    method: "PATCH",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({status: delivered ? "delivered":"pending"})
+  });
+  alert("Status updated!");
+}
+
+async function assignWorker(orderId, worker) {
+  await fetch(`https://your-worker-domain.workers.dev/orders/${orderId}/worker`, {
+    method: "PATCH",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({worker})
+  });
+  alert("Worker assigned!");
+}
+
+async function deleteOrder(orderId) {
+  if(!confirm("Are you sure?")) return;
+  await fetch(`https://your-worker-domain.workers.dev/orders/${orderId}`, {method:"DELETE"});
+  fetchOrders();
+}
+
+// Inventory (example, you need backend endpoints)
+async function fetchInventory() {
+  const res = await fetch("https://your-worker-domain.workers.dev/inventory");
+  const items = await res.json();
+  const tbody = document.getElementById("inventoryTable");
+  tbody.innerHTML = "";
+  items.forEach(item=>{
+    tbody.innerHTML += `
+      <tr class="border-b">
+        <td class="p-2">${item.name}</td>
+        <td class="p-2">GHS ${item.price.toFixed(2)}</td>
+        <td class="p-2">${item.stock}</td>
+        <td class="p-2">
+          <input type="number" min="0" value="${item.stock}" onchange="updateStock(${item.id}, this.value)" class="border px-2 py-1 rounded w-20">
+        </td>
+      </tr>
+    `;
+  });
+}
+
+async function updateStock(productId, qty) {
+  await fetch(`https://your-worker-domain.workers.dev/inventory/${productId}`, {
+    method:"PATCH",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({stock: Number(qty)})
+  });
+  alert("Stock updated!");
+}
+
+fetchOrders();
+fetchInventory();
+</script>
+
+</body>
+</html>
